@@ -511,6 +511,8 @@
 
     // Success Modal
     const successModal = document.getElementById('success-modal');
+    const successTitle = document.getElementById('success-title');
+    const successSubtitle = document.getElementById('success-subtitle');
     const successTime = document.getElementById('success-time');
     const successStatus = document.getElementById('success-status');
     const successType = document.getElementById('success-type');
@@ -954,6 +956,7 @@
             }
         }
 
+        let data;
         try {
             const res = await fetch("{{ route('karyawan.attendance.record') }}", {
                 method: 'POST',
@@ -964,69 +967,79 @@
                 body: formData
             });
 
-            const data = await res.json();
-
-            // CUKUP SEKALI: Segera matikan kamera agar lampu webcam mati
-            stopCamera();
-
-            if (data.success) {
-                playChime(true);
-
-                // Update Local State
-                if (currentMode === 'in') {
-                    hasIn = true;
-                } else {
-                    hasOut = true;
-                    updateActionState();
-                    const workReportCard = document.getElementById('work-report-card');
-                    if (workReportCard) {
-                        workReportCard.classList.remove('hidden');
-                        document.getElementById('work-report-form').classList.remove('hidden');
-                        document.getElementById('work-report-success').classList.add('hidden');
-                    }
-                }
-
-                // Tampilkan Modal Berhasil
-                successTime.innerText = data.time_formatted || '--:-- WIB';
-                successType.innerText = currentMode === 'in' ? 'PRESENSI AWAL (MASUK)' : 'PRESENSI AKHIR (PULANG)';
-                successStatus.innerText = data.status === 'late' ? 'TERLAMBAT' : (data.status === 'on_time' ? 'TEPAT WAKTU' : 'BERHASIL');
-                
-                if (currentMode === 'out') {
-                    successSubtitle.innerText = 'Presensi pulang berhasil. Silakan lengkapi laporan pekerjaan hari ini di bawah.';
-                    document.getElementById('btn-modal-action-text').innerText = 'Isi Laporan Pekerjaan Hari Ini';
-                } else {
-                    successSubtitle.innerText = 'Data presensi Anda berhasil diverifikasi dan tersimpan.';
-                    document.getElementById('btn-modal-action-text').innerText = 'Kembali ke Dashboard';
-                }
-
-                if (data.location_status === 'office') {
-                    successLocation.innerText = '🏢 Di Kantor (' + (data.distance_meters ?? 0) + 'm)';
-                    successLocation.className = 'text-emerald-700 font-black text-right';
-                } else {
-                    successLocation.innerText = '📍 Di Luar Kantor (±' + (data.distance_meters ?? 0) + 'm)';
-                    successLocation.className = 'text-[#F7941D] font-black text-right';
-                }
-
-                successModal.classList.remove('hidden');
-                lucide.createIcons();
-
-                if (window.notify) {
-                    window.notify.success(data.message, 'Presensi Berhasil');
-                }
-
-            } else {
-                playChime(false);
-                isSubmitting = false;
-                alert(data.message || 'Presensi gagal.');
-                updateActionState();
-            }
-
-        } catch (err) {
-            console.error(err);
+            data = await res.json();
+        } catch (fetchErr) {
+            console.error('Attendance fetch error:', fetchErr);
             playChime(false);
             isSubmitting = false;
             stopCamera();
-            alert('Terjadi kesalahan koneksi saat mengirim presensi.');
+            alert('Terjadi kesalahan koneksi saat mengirim presensi. Silakan periksa jaringan internet Anda.');
+            updateActionState();
+            return;
+        }
+
+        // CUKUP SEKALI: Segera matikan kamera & reset status submitting
+        stopCamera();
+        isSubmitting = false;
+
+        if (data && data.success) {
+            playChime(true);
+
+            // Update Local State
+            if (currentMode === 'in') {
+                hasIn = true;
+            } else {
+                hasOut = true;
+                const workReportCard = document.getElementById('work-report-card');
+                if (workReportCard) {
+                    workReportCard.classList.remove('hidden');
+                    const wrForm = document.getElementById('work-report-form');
+                    const wrSuccess = document.getElementById('work-report-success');
+                    if (wrForm) wrForm.classList.remove('hidden');
+                    if (wrSuccess) wrSuccess.classList.add('hidden');
+                }
+            }
+
+            updateActionState();
+
+            // Tampilkan Modal Berhasil secara aman
+            try {
+                if (successTime) successTime.innerText = data.time_formatted || '--:-- WIB';
+                if (successType) successType.innerText = currentMode === 'in' ? 'PRESENSI AWAL (MASUK)' : 'PRESENSI AKHIR (PULANG)';
+                if (successStatus) successStatus.innerText = data.status === 'late' ? 'TERLAMBAT' : (data.status === 'on_time' ? 'TEPAT WAKTU' : 'BERHASIL');
+                
+                const btnModalText = document.getElementById('btn-modal-action-text');
+                if (currentMode === 'out') {
+                    if (successSubtitle) successSubtitle.innerText = 'Presensi pulang berhasil. Silakan lengkapi laporan pekerjaan hari ini di bawah.';
+                    if (btnModalText) btnModalText.innerText = 'Isi Laporan Pekerjaan Hari Ini';
+                } else {
+                    if (successSubtitle) successSubtitle.innerText = 'Data presensi Anda berhasil diverifikasi dan tersimpan.';
+                    if (btnModalText) btnModalText.innerText = 'Kembali ke Dashboard';
+                }
+
+                if (successLocation) {
+                    if (data.location_status === 'office') {
+                        successLocation.innerText = '🏢 Di Kantor (' + (data.distance_meters ?? 0) + 'm)';
+                        successLocation.className = 'text-emerald-700 font-black text-right';
+                    } else {
+                        successLocation.innerText = '📍 Di Luar Kantor (±' + (data.distance_meters ?? 0) + 'm)';
+                        successLocation.className = 'text-[#F7941D] font-black text-right';
+                    }
+                }
+
+                if (successModal) successModal.classList.remove('hidden');
+                if (window.lucide) lucide.createIcons();
+            } catch (uiErr) {
+                console.error('Error rendering success modal:', uiErr);
+            }
+
+            if (window.notify) {
+                window.notify.success(data.message, 'Presensi Berhasil');
+            }
+
+        } else {
+            playChime(false);
+            alert((data && data.message) ? data.message : 'Presensi gagal.');
             updateActionState();
         }
     }
