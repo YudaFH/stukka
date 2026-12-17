@@ -40,6 +40,16 @@
         </a>
 
         <div class="flex items-center flex-wrap gap-2">
+            <a href="{{ route('admin.documents.create', ['type' => 'quotation', 'event_id' => $event->id]) }}"
+               class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F7941D] text-white hover:bg-orange-600 font-bold text-xs transition-colors shadow-xs">
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+                <span>Buat Quotation</span>
+            </a>
+            <a href="{{ route('admin.documents.create', ['type' => 'invoice', 'event_id' => $event->id]) }}"
+               class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 font-bold text-xs transition-colors shadow-xs">
+                <i data-lucide="receipt" class="w-4 h-4"></i>
+                <span>Buat Invoice</span>
+            </a>
             <a href="{{ route('admin.scheduled-events.print', $event->id) }}" target="_blank"
                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#001D5E] text-white hover:bg-blue-900 font-bold text-xs transition-colors shadow-xs">
                 <i data-lucide="printer" class="w-4 h-4 text-[#F7941D]"></i>

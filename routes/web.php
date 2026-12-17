@@ -189,6 +189,13 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::put('/finance/expenses/{id}', [\App\Http\Controllers\Admin\AdminEventFinanceController::class, 'updateExpense'])->name('finance.expense.update');
         Route::post('/finance/expenses/{id}/toggle-status', [\App\Http\Controllers\Admin\AdminEventFinanceController::class, 'toggleExpenseStatus'])->name('finance.expense.toggle-status');
         Route::delete('/finance/expenses/{id}', [\App\Http\Controllers\Admin\AdminEventFinanceController::class, 'destroyExpense'])->name('finance.expense.destroy');
+
+        // Quotation & Invoice per Event
+        Route::get('/documents/{id}/print', [\App\Http\Controllers\Admin\AdminEventDocumentController::class, 'printPdf'])->name('documents.print');
+        Route::get('/documents/{id}/export-excel', [\App\Http\Controllers\Admin\AdminEventDocumentController::class, 'exportExcel'])->name('documents.export-excel');
+        Route::post('/documents/{id}/convert-invoice', [\App\Http\Controllers\Admin\AdminEventDocumentController::class, 'convertToInvoice'])->name('documents.convert-invoice');
+        Route::patch('/documents/{id}/status', [\App\Http\Controllers\Admin\AdminEventDocumentController::class, 'updateStatus'])->name('documents.update-status');
+        Route::resource('documents', \App\Http\Controllers\Admin\AdminEventDocumentController::class);
     });
 
     // D. KELOLA KARYAWAN (Full Access)

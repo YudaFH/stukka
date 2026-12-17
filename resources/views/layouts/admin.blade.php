@@ -136,6 +136,12 @@
                     <i data-lucide="wallet-cards" class="w-5 h-5"></i>
                     <span class="font-medium">Keuangan Event</span>
                 </a>
+
+                <a href="{{ route('admin.documents.index') }}" 
+                   class="flex items-center gap-3 px-3 py-3 rounded-xl transition-all group {{ request()->routeIs('admin.documents.*') ? 'bg-[#F7941D] text-white shadow-lg shadow-orange-500/30' : 'text-blue-100 hover:bg-blue-800 hover:text-white' }}">
+                    <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                    <span class="font-medium">Quotation & Invoice</span>
+                </a>
                 @endif
 
                 {{-- Event & Kru (Khusus Karyawan Lapangan non-keuangan) --}}
@@ -439,6 +445,15 @@
                                 <i data-lucide="wallet-cards" class="w-5 h-5"></i>
                             </div>
                             <span class="text-xs font-bold text-slate-800">Keuangan Event</span>
+                        </a>
+
+                        {{-- Quotation & Invoice --}}
+                        <a href="{{ route('admin.documents.index') }}" 
+                           class="flex flex-col items-center p-3 rounded-2xl border-2 border-slate-300 bg-white hover:border-[#F7941D] text-center transition-colors">
+                            <div class="w-10 h-10 rounded-xl bg-[#F7941D] text-white flex items-center justify-center mb-1.5">
+                                <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-xs font-bold text-slate-800">Quotation & Invoice</span>
                         </a>
                         @endif
 

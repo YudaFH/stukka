@@ -70,6 +70,11 @@ class ScheduledEvent extends Model
         return $this->hasMany(EventExpense::class)->orderBy('created_at', 'desc');
     }
 
+    public function documents(): HasMany
+    {
+        return $this->hasMany(EventDocument::class)->orderBy('created_at', 'desc');
+    }
+
     // =========================================================================
     // FINANCIAL CALCULATIONS & HELPERS
     // =========================================================================
