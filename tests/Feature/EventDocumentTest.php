@@ -181,4 +181,85 @@ class EventDocumentTest extends TestCase
         $res->assertSessionHas('error');
         $this->assertEquals(1, EventDocument::where('type', 'invoice')->count());
     }
+
+    public function test_full_crud_lifecycle_index_create_show_edit_update_status_and_destroy(): void
+    {
+        $user = $this->createEventFinanceUser();
+
+        // 1. Index & Create pages
+        $this->actingAs($user)->get(route('admin.documents.index'))->assertStatus(200);
+        $this->actingAs($user)->get(route('admin.documents.create', ['type' => 'invoice']))->assertStatus(200);
+
+        // 2. Store without scheduled_event_id key
+        $storeRes = $this->actingAs($user)->post(route('admin.documents.store'), [
+            'type' => 'quotation',
+            'document_number' => '010/STK/Q/XII/2026',
+            'document_date' => '2026-12-17',
+            'company_name' => 'PT Uji Coba',
+            'event_name' => 'Event Uji Coba',
+            'status' => 'draft',
+            'items' => [
+                [
+                    'row_type' => 'item',
+                    'description' => 'LED Screen',
+                    'quantity' => 2,
+                    'unit' => 'Unit',
+                    'duration' => 1,
+                    'duration_unit' => 'Hari',
+                    'unit_price' => 5000000,
+                    'is_included' => 0,
+                ],
+            ],
+        ]);
+
+        $doc = EventDocument::where('document_number', '010/STK/Q/XII/2026')->firstOrFail();
+        $storeRes->assertRedirect(route('admin.documents.show', $doc->id));
+
+        // 3. Show & Edit views render cleanly (including $selectedEvent check)
+        $this->actingAs($user)->get(route('admin.documents.show', $doc->id))->assertStatus(200)->assertSee('LED Screen');
+        $this->actingAs($user)->get(route('admin.documents.edit', $doc->id))->assertStatus(200)->assertSee('Simpan Perubahan Dokumen');
+
+        // 4. Update document & items
+        $updateRes = $this->actingAs($user)->put(route('admin.documents.update', $doc->id), [
+            'type' => 'quotation',
+            'document_number' => '010/STK/Q/XII/2026',
+            'document_date' => '2026-12-18',
+            'company_name' => 'PT Uji Coba Baru',
+            'event_name' => 'Event Uji Coba Update',
+            'status' => 'sent',
+            'discount_amount' => 1000000,
+            'ppn_percent' => 10,
+            'dp_amount' => 2000000,
+            'items' => [
+                [
+                    'row_type' => 'item',
+                    'description' => 'LED Screen P3.9',
+                    'quantity' => 1,
+                    'unit' => 'Paket',
+                    'duration' => 2,
+                    'duration_unit' => 'Hari',
+                    'unit_price' => 6000000,
+                    'is_included' => 0,
+                ],
+            ],
+        ]);
+        $updateRes->assertRedirect(route('admin.documents.show', $doc->id));
+        $doc->refresh();
+        // 1*2*6,000,000 = 12,000,000 - 1,000,000 = 11,000,000 + 10% (1,100,000) = 12,100,000
+        $this->assertEquals(12100000, (float) $doc->total_amount);
+
+        // 5. Quick update status
+        $this->actingAs($user)->patch(route('admin.documents.update-status', $doc->id), ['status' => 'approved'])->assertRedirect();
+        $this->assertEquals('approved', $doc->fresh()->status);
+
+        // 6. Filter index
+        $this->actingAs($user)->get(route('admin.documents.index', ['type' => 'quotation', 'status' => 'approved', 'search' => '010/STK']))
+            ->assertStatus(200)
+            ->assertSee('010/STK/Q/XII/2026');
+
+        // 7. Destroy cascades items
+        $this->actingAs($user)->delete(route('admin.documents.destroy', $doc->id))->assertRedirect(route('admin.documents.index'));
+        $this->assertDatabaseMissing('event_documents', ['id' => $doc->id]);
+        $this->assertDatabaseMissing('event_document_items', ['event_document_id' => $doc->id]);
+    }
 }

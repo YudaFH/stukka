@@ -1,10 +1,24 @@
 @php
     $isEdit = isset($document);
+    $selectedEvent = $selectedEvent ?? null;
     $docType = old('type', $isEdit ? $document->type : ($type ?? 'quotation'));
     $defaultEventId = old('scheduled_event_id', $isEdit ? $document->scheduled_event_id : ($selectedEvent?->id ?? ''));
 
-    $initialItems = old('items');
-    if (!$initialItems) {
+    $rawOldItems = old('items');
+    if (is_array($rawOldItems)) {
+        $initialItems = collect($rawOldItems)->map(function ($it) {
+            return [
+                'row_type' => $it['row_type'] ?? 'item',
+                'description' => $it['description'] ?? '',
+                'quantity' => (float) ($it['quantity'] ?? 1),
+                'unit' => $it['unit'] ?? 'Paket',
+                'duration' => (float) ($it['duration'] ?? 1),
+                'duration_unit' => $it['duration_unit'] ?? 'Hari',
+                'unit_price' => (float) ($it['unit_price'] ?? 0),
+                'is_included' => !empty($it['is_included']),
+            ];
+        })->values()->toArray();
+    } else {
         if ($isEdit && $document->items->count() > 0) {
             $initialItems = $document->items->map(function ($it) {
                 return [

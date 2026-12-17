@@ -119,7 +119,7 @@ class AdminEventDocumentController extends Controller
             );
 
             $doc = EventDocument::create([
-                'scheduled_event_id' => $validated['scheduled_event_id'] ?: null,
+                'scheduled_event_id' => ($validated['scheduled_event_id'] ?? null) ?: null,
                 'type' => $validated['type'],
                 'document_number' => $validated['document_number'],
                 'document_date' => $validated['document_date'],
@@ -185,7 +185,7 @@ class AdminEventDocumentController extends Controller
             );
 
             $document->update([
-                'scheduled_event_id' => $validated['scheduled_event_id'] ?: null,
+                'scheduled_event_id' => ($validated['scheduled_event_id'] ?? null) ?: null,
                 'type' => $validated['type'],
                 'document_number' => $validated['document_number'],
                 'document_date' => $validated['document_date'],
@@ -346,7 +346,7 @@ class AdminEventDocumentController extends Controller
             'signer_role' => 'nullable|string|max:255',
             'items' => 'required|array|min:1',
             'items.*.row_type' => 'required|in:category,item,subitem',
-            'items.*.description' => 'required|string|max:500',
+            'items.*.description' => 'required|string|max:255',
             'items.*.quantity' => 'nullable|numeric|min:0|max:99999999',
             'items.*.unit' => 'nullable|string|max:50',
             'items.*.duration' => 'nullable|numeric|min:0|max:99999999',

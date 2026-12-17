@@ -99,9 +99,21 @@ class EventDocument extends Model
         $year = date('Y');
         $code = $type === 'invoice' ? 'INV' : 'Q';
 
-        $count = static::where('type', $type)
+        $existingNumbers = static::where('type', $type)
             ->whereYear('created_at', $year)
-            ->count() + 1;
+            ->pluck('document_number');
+
+        $maxSeq = 0;
+        foreach ($existingNumbers as $num) {
+            if (preg_match('/^(\d+)\//', (string) $num, $m)) {
+                $val = (int) $m[1];
+                if ($val > $maxSeq) {
+                    $maxSeq = $val;
+                }
+            }
+        }
+
+        $count = max($existingNumbers->count(), $maxSeq) + 1;
 
         do {
             $seq = str_pad((string) $count, 3, '0', STR_PAD_LEFT);

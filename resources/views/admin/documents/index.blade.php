@@ -224,7 +224,7 @@
                                         <i data-lucide="edit-3" class="w-4 h-4"></i>
                                     </a>
                                     <form action="{{ route('admin.documents.destroy', $doc->id) }}" method="POST"
-                                          onsubmit="return confirm('Hapus dokumen {{ $doc->document_number }}?')">
+                                          onsubmit="return confirm('Hapus dokumen ' + {{ Js::from($doc->document_number) }} + '?')">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" title="Hapus"

@@ -25,9 +25,13 @@
     $firstItemExcelRow = 14;
     $catRanges = [];
     $currentCatIdx = null;
+    $firstCategoryExcelRow = null;
     foreach ($items as $idx => $it) {
         $excelRow = $firstItemExcelRow + $idx;
         if ($it->row_type === 'category') {
+            if ($firstCategoryExcelRow === null) {
+                $firstCategoryExcelRow = $excelRow;
+            }
             $currentCatIdx = $idx;
             $catRanges[$idx] = ['start' => null, 'end' => null];
         } elseif ($currentCatIdx !== null) {
@@ -41,10 +45,14 @@
     $lastItemExcelRow = $firstItemExcelRow + max(0, $items->count() - 1);
     $itemNo = 0;
 
-    $hasCategories = count($catRanges) > 0;
-    $subtotalFormula = $hasCategories
-        ? '=SUM(I' . $firstItemExcelRow . ':I' . $lastItemExcelRow . ')'
-        : '=SUM(H' . $firstItemExcelRow . ':H' . $lastItemExcelRow . ')';
+    if ($firstCategoryExcelRow === null) {
+        $subtotalFormula = '=SUM(H' . $firstItemExcelRow . ':H' . $lastItemExcelRow . ')';
+    } elseif ($firstCategoryExcelRow > $firstItemExcelRow) {
+        $orphanEndRow = $firstCategoryExcelRow - 1;
+        $subtotalFormula = '=SUM(H' . $firstItemExcelRow . ':H' . $orphanEndRow . ')+SUM(I' . $firstCategoryExcelRow . ':I' . $lastItemExcelRow . ')';
+    } else {
+        $subtotalFormula = '=SUM(I' . $firstItemExcelRow . ':I' . $lastItemExcelRow . ')';
+    }
 
     $currentRow = $lastItemExcelRow + 1;
     $subtotalRow = $currentRow++;
