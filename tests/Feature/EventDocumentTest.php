@@ -150,5 +150,35 @@ class EventDocumentTest extends TestCase
 
         $res = $this->actingAs($staff)->get(route('admin.documents.index'));
         $res->assertRedirect();
+
+        $contentAdmin = User::factory()->create([
+            'usertype' => 'admin',
+            'roles' => ['content'],
+        ]);
+
+        $res2 = $this->actingAs($contentAdmin)->get(route('admin.documents.index'));
+        $res2->assertRedirect();
+    }
+
+    public function test_invoice_cannot_be_converted_again_to_invoice(): void
+    {
+        $user = $this->createEventFinanceUser();
+
+        $invoice = EventDocument::create([
+            'type' => 'invoice',
+            'document_number' => '001/STK/INV/XII/2026',
+            'document_date' => '2026-12-17',
+            'company_name' => 'PT Klien',
+            'event_name' => 'Event Test',
+            'subtotal' => 1000000,
+            'total_amount' => 1000000,
+            'status' => 'draft',
+            'created_by' => $user->id,
+        ]);
+
+        $res = $this->actingAs($user)->post(route('admin.documents.convert-invoice', $invoice->id));
+        $res->assertRedirect();
+        $res->assertSessionHas('error');
+        $this->assertEquals(1, EventDocument::where('type', 'invoice')->count());
     }
 }

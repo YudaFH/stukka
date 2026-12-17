@@ -242,7 +242,7 @@
                         <img src="{{ asset('images/LOGO_KK.png') }}" alt="Stukka Logo" class="h-7 w-auto object-contain">
                     </div>
                     <h2 class="text-base md:text-xl font-black text-[#001D5E] tracking-tight truncate">
-                        @yield('title', 'Admin Dashboard')
+                        @hasSection('header_title') @yield('header_title') @else @yield('title', 'Admin Dashboard') @endif
                     </h2>
                 </div>
 

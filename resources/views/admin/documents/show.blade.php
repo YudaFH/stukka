@@ -254,15 +254,25 @@
                 @endif
             </div>
 
-            <div class="flex flex-col justify-between md:items-end text-left md:text-center pt-4 md:pt-0">
-                <div class="w-full max-w-xs space-y-12">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-8 pt-4 md:pt-0">
+                <div class="w-full sm:w-48 text-center space-y-12">
                     <div>
-                        <p class="font-semibold text-slate-600">{{ $document->city }}, {{ $document->document_date->translatedFormat('d F Y') }}</p>
-                        <p class="font-bold text-[#001D5E] mt-1">Best Regard,</p>
+                        <p class="font-bold text-[#001D5E]">Best Regard,</p>
                     </div>
                     <div>
                         <p class="font-black text-[#001D5E] border-b border-slate-400 pb-1">{{ $document->signer_name }}</p>
                         <p class="text-xs font-semibold text-slate-500 mt-1">{{ $document->signer_role }}</p>
+                    </div>
+                </div>
+
+                <div class="w-full sm:w-52 text-center space-y-10">
+                    <div>
+                        <p class="font-semibold text-slate-600">{{ $document->city }}, {{ $document->document_date->translatedFormat('d F Y') }}</p>
+                        <p class="text-xs font-semibold text-slate-500 mt-0.5">Disetujui Oleh :</p>
+                    </div>
+                    <div>
+                        <p class="font-bold text-slate-700 border-b border-slate-400 pb-1">(........................................)</p>
+                        <p class="text-xs font-semibold text-slate-500 mt-1">Nama Jelas &amp; Cap Perusahaan</p>
                     </div>
                 </div>
             </div>

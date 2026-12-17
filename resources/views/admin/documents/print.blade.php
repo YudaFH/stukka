@@ -185,7 +185,6 @@
             </div>
             <div style="text-align: right; font-size: 10px; color: #475569;">
                 <div><strong>Tanggal:</strong> {{ $document->document_date->translatedFormat('d F Y') }}</div>
-                <div><strong>Status:</strong> {{ strtoupper($document->status) }}</div>
             </div>
         </div>
 
@@ -314,12 +313,12 @@
                 @if($document->dp_amount > 0)
                     <tr class="summary-row">
                         <td colspan="7" style="border-left: none; border-bottom: none; background: #fff;"></td>
-                        <td class="text-right">DP / Dibayar</td>
+                        <td class="text-right">DP / Sudah Dibayar</td>
                         <td class="text-right">Rp{{ number_format((float)$document->dp_amount, 0, ',', '.') }}</td>
                     </tr>
                     <tr class="summary-row">
                         <td colspan="7" style="border-left: none; border-bottom: none; background: #fff;"></td>
-                        <td class="text-right">Sisa Pelunasan</td>
+                        <td class="text-right">Sisa Tagihan</td>
                         <td class="text-right">Rp{{ number_format((float)$document->remaining_balance, 0, ',', '.') }}</td>
                     </tr>
                 @endif

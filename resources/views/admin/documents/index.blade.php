@@ -112,7 +112,7 @@
                     <option value="cancelled" {{ $status === 'cancelled' ? 'selected' : '' }}>Dibatalkan</option>
                 </select>
 
-                @if($type)
+                @if(in_array($type, ['quotation', 'invoice']))
                     <input type="hidden" name="type" value="{{ $type }}">
                 @endif
 

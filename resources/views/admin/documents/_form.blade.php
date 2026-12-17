@@ -44,6 +44,14 @@
         }
     }
 
+    $selectedShowDay = '';
+    if ($selectedEvent?->start_date) {
+        $selectedShowDay = $selectedEvent->start_date->translatedFormat('d F Y');
+        if ($selectedEvent->end_date && $selectedEvent->end_date->ne($selectedEvent->start_date)) {
+            $selectedShowDay .= ' - ' . $selectedEvent->end_date->translatedFormat('d F Y');
+        }
+    }
+
     $eventsJson = $events->mapWithKeys(function ($ev) {
         $showDay = $ev->start_date ? $ev->start_date->translatedFormat('d F Y') : '';
         if ($ev->end_date && $ev->end_date->ne($ev->start_date)) {
@@ -64,6 +72,14 @@
 
 <div class="space-y-6"
      x-data="documentBuilder({
+         isEdit: {{ $isEdit ? 'true' : 'false' }},
+         docType: {{ Js::from($docType) }},
+         documentNumber: {{ Js::from(old('document_number', $isEdit ? $document->document_number : ($nextNumber ?? ''))) }},
+         nextQuotationNumber: {{ Js::from($nextQuotationNumber ?? ($isEdit ? $document->document_number : '')) }},
+         nextInvoiceNumber: {{ Js::from($nextInvoiceNumber ?? ($isEdit ? $document->document_number : '')) }},
+         notesTerms: {{ Js::from(old('notes_terms', $isEdit ? $document->notes_terms : ($defaultTerms ?? ''))) }},
+         defaultQuotationTerms: {{ Js::from($defaultQuotationTerms ?? '') }},
+         defaultInvoiceTerms: {{ Js::from($defaultInvoiceTerms ?? '') }},
          items: {{ Js::from($initialItems) }},
          discount: {{ (float) old('discount_amount', $isEdit ? $document->discount_amount : 0) }},
          ppnPercent: {{ (float) old('ppn_percent', $isEdit ? $document->ppn_percent : 0) }},
@@ -73,7 +89,7 @@
          companyName: {{ Js::from(old('company_name', $isEdit ? $document->company_name : ($selectedEvent?->client_name ?? ''))) }},
          eventName: {{ Js::from(old('event_name', $isEdit ? $document->event_name : ($selectedEvent?->title ?? ''))) }},
          loadingDateGr: {{ Js::from(old('loading_date_gr', $isEdit ? $document->loading_date_gr : ($selectedEvent?->start_date ? 'H-1 (' . $selectedEvent->start_date->copy()->subDay()->translatedFormat('d F Y') . ')' : ''))) }},
-         showDay: {{ Js::from(old('show_day', $isEdit ? $document->show_day : ($selectedEvent?->start_date ? $selectedEvent->start_date->translatedFormat('d F Y') : ''))) }},
+         showDay: {{ Js::from(old('show_day', $isEdit ? $document->show_day : $selectedShowDay)) }},
          location: {{ Js::from(old('location', $isEdit ? $document->location : ($selectedEvent ? trim(($selectedEvent->venue_detail ? $selectedEvent->venue_detail . ', ' : '') . ($selectedEvent->location ?? '')) : ''))) }},
      })">
 
@@ -107,9 +123,9 @@
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Jenis Dokumen <span class="text-rose-500">*</span></label>
-                <select name="type" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-300 text-sm font-bold text-[#001D5E] focus:border-[#001D5E] focus:ring-0">
-                    <option value="quotation" {{ $docType === 'quotation' ? 'selected' : '' }}>QUOTATION (Penawaran)</option>
-                    <option value="invoice" {{ $docType === 'invoice' ? 'selected' : '' }}>INVOICE (Tagihan)</option>
+                <select name="type" x-model="docType" @change="onDocTypeChange()" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-300 text-sm font-bold text-[#001D5E] focus:border-[#001D5E] focus:ring-0">
+                    <option value="quotation">QUOTATION (Penawaran)</option>
+                    <option value="invoice">INVOICE (Tagihan)</option>
                 </select>
             </div>
 
@@ -127,8 +143,7 @@
 
             <div class="lg:col-span-2">
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Nomor Dokumen (Quotation / Invoice No) <span class="text-rose-500">*</span></label>
-                <input type="text" name="document_number" required
-                       value="{{ old('document_number', $isEdit ? $document->document_number : ($nextNumber ?? '')) }}"
+                <input type="text" name="document_number" x-model="documentNumber" required
                        placeholder="Contoh: 001/STK/Q/XII/2026"
                        class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-300 text-sm font-bold text-slate-900 focus:border-[#001D5E] focus:ring-0">
                 @error('document_number') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
@@ -294,9 +309,9 @@
                             <td class="py-2 px-1.5">
                                 <template x-if="item.row_type !== 'category'">
                                     <div>
-                                        <input type="number" step="100" min="0" :name="`items[${index}][unit_price]`"
-                                               x-model.number="item.unit_price" :disabled="item.is_included"
-                                               :class="item.is_included ? 'bg-slate-100 text-slate-400' : 'bg-white text-slate-900 font-semibold'"
+                                        <input type="number" step="any" min="0" :name="`items[${index}][unit_price]`"
+                                               x-model.number="item.unit_price" :readonly="item.is_included"
+                                               :class="item.is_included ? 'bg-slate-100 text-slate-400 pointer-events-none' : 'bg-white text-slate-900 font-semibold'"
                                                class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs text-right">
                                     </div>
                                 </template>
@@ -345,8 +360,8 @@
             <div class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Keterangan & Tata Cara Pembayaran</label>
-                    <textarea name="notes_terms" rows="5"
-                              class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-300 text-xs sm:text-sm font-medium text-slate-800 focus:border-[#001D5E] focus:ring-0">{{ old('notes_terms', $isEdit ? $document->notes_terms : ($defaultTerms ?? '')) }}</textarea>
+                    <textarea name="notes_terms" rows="5" x-model="notesTerms"
+                              class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-300 text-xs sm:text-sm font-medium text-slate-800 focus:border-[#001D5E] focus:ring-0"></textarea>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -387,18 +402,18 @@
                     <span class="font-black text-slate-900" x-text="formatRp(subtotal)"></span>
                 </div>
 
-                <div class="flex justify-between items-center gap-4 text-sm">
+                <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 text-sm">
                     <label class="font-bold text-slate-600">Diskon (Rp)</label>
-                    <input type="number" step="1000" min="0" name="discount_amount" x-model.number="discount"
-                           class="w-44 px-3 py-1.5 rounded-xl border border-slate-300 text-right font-bold text-slate-900 bg-white">
+                    <input type="number" step="any" min="0" name="discount_amount" x-model.number="discount"
+                           class="w-full sm:w-44 px-3 py-1.5 rounded-xl border border-slate-300 text-right font-bold text-slate-900 bg-white">
                 </div>
 
-                <div class="flex justify-between items-center gap-4 text-sm">
+                <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 text-sm">
                     <label class="font-bold text-slate-600">PPN (%)</label>
-                    <div class="flex items-center gap-2">
-                        <input type="number" step="0.5" min="0" max="100" name="ppn_percent" x-model.number="ppnPercent"
+                    <div class="flex items-center justify-end gap-2">
+                        <input type="number" step="any" min="0" max="100" name="ppn_percent" x-model.number="ppnPercent"
                                class="w-20 px-2.5 py-1.5 rounded-xl border border-slate-300 text-right font-bold text-slate-900 bg-white">
-                        <span class="font-bold text-slate-700 w-32 text-right" x-text="formatRp(ppnAmount)"></span>
+                        <span class="font-bold text-slate-700 sm:w-32 text-right" x-text="formatRp(ppnAmount)"></span>
                     </div>
                 </div>
 
@@ -407,10 +422,10 @@
                     <span class="text-xl font-black text-[#001D5E]" x-text="formatRp(grandTotal)"></span>
                 </div>
 
-                <div class="pt-2 border-t border-slate-200 flex justify-between items-center gap-4 text-sm">
+                <div class="pt-2 border-t border-slate-200 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 text-sm">
                     <label class="font-bold text-slate-600">DP / Sudah Dibayar (Rp)</label>
-                    <input type="number" step="1000" min="0" name="dp_amount" x-model.number="dpAmount"
-                           class="w-44 px-3 py-1.5 rounded-xl border border-slate-300 text-right font-bold text-emerald-700 bg-white">
+                    <input type="number" step="any" min="0" name="dp_amount" x-model.number="dpAmount"
+                           class="w-full sm:w-44 px-3 py-1.5 rounded-xl border border-slate-300 text-right font-bold text-emerald-700 bg-white">
                 </div>
 
                 <div class="flex justify-between items-center text-sm" x-show="dpAmount > 0">
@@ -440,6 +455,14 @@
 <script>
 function documentBuilder(initial) {
     return {
+        isEdit: Boolean(initial.isEdit),
+        docType: initial.docType || 'quotation',
+        documentNumber: initial.documentNumber || '',
+        nextQuotationNumber: initial.nextQuotationNumber || '',
+        nextInvoiceNumber: initial.nextInvoiceNumber || '',
+        notesTerms: initial.notesTerms || '',
+        defaultQuotationTerms: initial.defaultQuotationTerms || '',
+        defaultInvoiceTerms: initial.defaultInvoiceTerms || '',
         items: initial.items || [],
         discount: Number(initial.discount || 0),
         ppnPercent: Number(initial.ppnPercent || 0),
@@ -451,6 +474,25 @@ function documentBuilder(initial) {
         loadingDateGr: initial.loadingDateGr || '',
         showDay: initial.showDay || '',
         location: initial.location || '',
+
+        onDocTypeChange() {
+            if (this.isEdit) return;
+            if (this.docType === 'invoice') {
+                if (this.documentNumber === this.nextQuotationNumber && this.nextInvoiceNumber) {
+                    this.documentNumber = this.nextInvoiceNumber;
+                }
+                if (this.notesTerms === this.defaultQuotationTerms && this.defaultInvoiceTerms) {
+                    this.notesTerms = this.defaultInvoiceTerms;
+                }
+            } else {
+                if (this.documentNumber === this.nextInvoiceNumber && this.nextQuotationNumber) {
+                    this.documentNumber = this.nextQuotationNumber;
+                }
+                if (this.notesTerms === this.defaultInvoiceTerms && this.defaultQuotationTerms) {
+                    this.notesTerms = this.defaultQuotationTerms;
+                }
+            }
+        },
 
         fillFromEvent() {
             if (!this.selectedEventId || !this.eventsMap[this.selectedEventId]) return;

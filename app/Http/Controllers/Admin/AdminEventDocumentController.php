@@ -19,7 +19,7 @@ class AdminEventDocumentController extends Controller
         $eventId = $request->query('event_id');
         $search = $request->query('search');
 
-        $query = EventDocument::with(['scheduledEvent', 'creator'])
+        $query = EventDocument::with(['scheduledEvent'])
             ->withCount('items')
             ->orderBy('document_date', 'desc')
             ->orderBy('id', 'desc');
@@ -47,13 +47,18 @@ class AdminEventDocumentController extends Controller
 
         $documents = $query->paginate(12)->withQueryString();
 
-        $allDocs = EventDocument::all();
-        $totalQuotations = $allDocs->where('type', 'quotation')->count();
-        $totalInvoices = $allDocs->where('type', 'invoice')->count();
-        $totalQuotationValue = $allDocs->where('type', 'quotation')->sum('total_amount');
-        $totalInvoiceValue = $allDocs->where('type', 'invoice')->sum('total_amount');
+        $aggregates = EventDocument::query()
+            ->selectRaw('type, COUNT(*) as total_count, COALESCE(SUM(total_amount), 0) as total_sum')
+            ->groupBy('type')
+            ->get()
+            ->keyBy('type');
 
-        $events = ScheduledEvent::orderBy('start_date', 'desc')->get(['id', 'title', 'client_name', 'start_date']);
+        $totalQuotations = (int) ($aggregates->get('quotation')->total_count ?? 0);
+        $totalInvoices = (int) ($aggregates->get('invoice')->total_count ?? 0);
+        $totalQuotationValue = (float) ($aggregates->get('quotation')->total_sum ?? 0);
+        $totalInvoiceValue = (float) ($aggregates->get('invoice')->total_sum ?? 0);
+
+        $events = ScheduledEvent::orderBy('start_date', 'desc')->take(100)->get(['id', 'title', 'client_name', 'start_date']);
 
         return view('admin.documents.index', compact(
             'documents',
@@ -83,14 +88,22 @@ class AdminEventDocumentController extends Controller
 
         $events = ScheduledEvent::orderBy('start_date', 'desc')->get();
         $nextNumber = EventDocument::generateNextNumber($type);
+        $nextQuotationNumber = EventDocument::generateNextNumber('quotation');
+        $nextInvoiceNumber = EventDocument::generateNextNumber('invoice');
         $defaultTerms = EventDocument::defaultTermsText($type);
+        $defaultQuotationTerms = EventDocument::defaultTermsText('quotation');
+        $defaultInvoiceTerms = EventDocument::defaultTermsText('invoice');
 
         return view('admin.documents.create', compact(
             'type',
             'selectedEvent',
             'events',
             'nextNumber',
-            'defaultTerms'
+            'nextQuotationNumber',
+            'nextInvoiceNumber',
+            'defaultTerms',
+            'defaultQuotationTerms',
+            'defaultInvoiceTerms'
         ));
     }
 
@@ -121,7 +134,7 @@ class AdminEventDocumentController extends Controller
                 'ppn_percent' => $calc['ppn_percent'],
                 'ppn_amount' => $calc['ppn_amount'],
                 'total_amount' => $calc['total_amount'],
-                'dp_amount' => (float) ($validated['dp_amount'] ?? 0),
+                'dp_amount' => min($calc['total_amount'], (float) ($validated['dp_amount'] ?? 0)),
                 'status' => $validated['status'],
                 'notes_terms' => $validated['notes_terms'] ?? null,
                 'bank_name' => $validated['bank_name'] ?? null,
@@ -187,7 +200,7 @@ class AdminEventDocumentController extends Controller
                 'ppn_percent' => $calc['ppn_percent'],
                 'ppn_amount' => $calc['ppn_amount'],
                 'total_amount' => $calc['total_amount'],
-                'dp_amount' => (float) ($validated['dp_amount'] ?? 0),
+                'dp_amount' => min($calc['total_amount'], (float) ($validated['dp_amount'] ?? 0)),
                 'status' => $validated['status'],
                 'notes_terms' => $validated['notes_terms'] ?? null,
                 'bank_name' => $validated['bank_name'] ?? null,
@@ -226,6 +239,10 @@ class AdminEventDocumentController extends Controller
     public function convertToInvoice($id)
     {
         $quotation = EventDocument::with('items')->findOrFail($id);
+
+        if ($quotation->type !== 'quotation') {
+            return back()->with('error', 'Hanya dokumen bertipe Quotation yang dapat dikonversi menjadi Invoice.');
+        }
 
         $invoice = DB::transaction(function () use ($quotation) {
             $newNumber = EventDocument::generateNextNumber('invoice');
@@ -316,9 +333,9 @@ class AdminEventDocumentController extends Controller
             'loading_date_gr' => 'nullable|string|max:255',
             'show_day' => 'nullable|string|max:255',
             'location' => 'nullable|string|max:255',
-            'discount_amount' => 'nullable|numeric|min:0',
+            'discount_amount' => 'nullable|numeric|min:0|max:9999999999999',
             'ppn_percent' => 'nullable|numeric|min:0|max:100',
-            'dp_amount' => 'nullable|numeric|min:0',
+            'dp_amount' => 'nullable|numeric|min:0|max:9999999999999',
             'status' => 'required|in:draft,sent,approved,paid,cancelled',
             'notes_terms' => 'nullable|string',
             'bank_name' => 'nullable|string|max:100',
@@ -330,11 +347,11 @@ class AdminEventDocumentController extends Controller
             'items' => 'required|array|min:1',
             'items.*.row_type' => 'required|in:category,item,subitem',
             'items.*.description' => 'required|string|max:500',
-            'items.*.quantity' => 'nullable|numeric|min:0',
+            'items.*.quantity' => 'nullable|numeric|min:0|max:99999999',
             'items.*.unit' => 'nullable|string|max:50',
-            'items.*.duration' => 'nullable|numeric|min:0',
+            'items.*.duration' => 'nullable|numeric|min:0|max:99999999',
             'items.*.duration_unit' => 'nullable|string|max:50',
-            'items.*.unit_price' => 'nullable|numeric|min:0',
+            'items.*.unit_price' => 'nullable|numeric|min:0|max:9999999999999',
             'items.*.is_included' => 'nullable|boolean',
         ]);
     }
@@ -378,14 +395,15 @@ class AdminEventDocumentController extends Controller
             ];
         }
 
-        $afterDiscount = max(0, $subtotal - $discountAmount);
+        $effectiveDiscount = min($subtotal, max(0, $discountAmount));
+        $afterDiscount = max(0, $subtotal - $effectiveDiscount);
         $ppnAmount = round($afterDiscount * ($ppnPercent / 100), 2);
         $totalAmount = round($afterDiscount + $ppnAmount, 2);
 
         return [
             'items' => $processed,
             'subtotal' => $subtotal,
-            'discount_amount' => $discountAmount,
+            'discount_amount' => $effectiveDiscount,
             'ppn_percent' => $ppnPercent,
             'ppn_amount' => $ppnAmount,
             'total_amount' => $totalAmount,

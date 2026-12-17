@@ -61,7 +61,7 @@
                 <span>Edit Jadwal</span>
             </a>
             <form action="{{ route('admin.scheduled-events.destroy', $event->id) }}" method="POST"
-                  onsubmit="return confirm('Apakah Anda yakin ingin menghapus jadwal event \'{{ $event->title }}\' beserta seluruh data keuangannya?')">
+                  onsubmit="return confirm('Apakah Anda yakin ingin menghapus jadwal event ' + {{ Js::from($event->title) }} + ' beserta seluruh data keuangannya?')">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-rose-300 text-rose-600 hover:bg-rose-50 font-bold text-xs transition-colors">
@@ -103,7 +103,7 @@
                         <i data-lucide="calendar" class="w-4 h-4 text-[#F7941D]"></i>
                         <span class="font-bold text-slate-800">
                             {{ \Carbon\Carbon::parse($event->start_date)->isoFormat('dddd, D MMMM Y') }}
-                            @if($event->end_date && $event->end_date !== $event->start_date)
+                            @if($event->end_date && $event->end_date->ne($event->start_date))
                                 - {{ \Carbon\Carbon::parse($event->end_date)->isoFormat('dddd, D MMMM Y') }}
                             @endif
                         </span>
@@ -596,7 +596,7 @@
                         <span class="text-xs font-bold text-slate-500 uppercase block">Tanggal Acara</span>
                         <p class="font-bold text-slate-800">
                             {{ \Carbon\Carbon::parse($event->start_date)->isoFormat('dddd, D MMMM Y') }}
-                            @if($event->end_date && $event->end_date !== $event->start_date)
+                            @if($event->end_date && $event->end_date->ne($event->start_date))
                                 - {{ \Carbon\Carbon::parse($event->end_date)->isoFormat('dddd, D MMMM Y') }}
                             @endif
                         </p>
